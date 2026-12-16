@@ -110,22 +110,10 @@ public static class RenderTargetCachePatch
                 PerfPatchManager.Method(typeof(Main), "DoDraw", typeof(GameTime)),
                 (DoDrawHook)OnMainDoDraw,
                 hookOrder));
-            created.Add(new Hook(
-                PerfPatchManager.Method(typeof(Main), "RenderWater"),
-                (MainNoArgHook)OnRenderWater,
-                hookOrder));
-            created.Add(new Hook(
-                PerfPatchManager.Method(typeof(Main), "RenderBackground"),
-                (MainNoArgHook)OnRenderBackground,
-                hookOrder));
-            created.Add(new Hook(
-                PerfPatchManager.Method(typeof(Main), "RenderWalls"),
-                (MainNoArgHook)OnRenderWalls,
-                hookOrder));
-            created.Add(new Hook(
-                PerfPatchManager.Method(typeof(Main), "RenderBlack"),
-                (MainNoArgHook)OnRenderBlack,
-                hookOrder));
+            TryHookUncontestedRenderTarget(created, "RenderWater", OnRenderWater, hookOrder);
+            TryHookUncontestedRenderTarget(created, "RenderBackground", OnRenderBackground, hookOrder);
+            TryHookUncontestedRenderTarget(created, "RenderWalls", OnRenderWalls, hookOrder);
+            TryHookUncontestedRenderTarget(created, "RenderBlack", OnRenderBlack, hookOrder);
             created.Add(new Hook(
                 PerfPatchManager.Method(typeof(Main), "InitTargets"),
                 (MainNoArgHook)OnTargetsReset,
@@ -288,6 +276,23 @@ public static class RenderTargetCachePatch
     {
         if (_wallCleanEmpty) return;
         sb.Draw(tex, pos, color);
+    }
+
+    private static void TryHookUncontestedRenderTarget(
+        List<IDisposable> created,
+        string methodName,
+        MainNoArgHook handler,
+        DetourConfig hookOrder)
+    {
+        MethodInfo method = PerfPatchManager.Method(typeof(Main), methodName);
+        IlInspectionResult info = IlConflictGuard.Inspect(method);
+        if (info.HasExternalDetours || info.HasExternalILHooks)
+        {
+            Console.WriteLine($"[MobilePerfRenderTarget] {methodName} emptySkip deferred (external mod hook present).");
+            return;
+        }
+
+        created.Add(new Hook(method, handler, hookOrder));
     }
 
     internal static bool IsApproachingEdge(
