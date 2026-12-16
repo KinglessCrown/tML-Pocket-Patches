@@ -564,9 +564,18 @@ internal static partial class EngineFastPathPatch
         if (_waterGetDirty!(self) || _waterGetClearNext!(self))
         {
             GraphicsDevice gd = Main.instance.GraphicsDevice;
+            RenderTargetBinding[] previous = gd.GetRenderTargets();
             gd.SetRenderTarget(rt);
             gd.Clear(new Color(0.5f, 0.5f, 0f, 1f));
-            gd.SetRenderTarget(null);
+            if (previous is { Length: > 0 })
+            {
+                gd.SetRenderTargets(previous);
+            }
+            else
+            {
+                gd.SetRenderTarget(null);
+            }
+
             _waterSetClearNext!(self, false);
             _waterSetDirty!(self, false);
         }

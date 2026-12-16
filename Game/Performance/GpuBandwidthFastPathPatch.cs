@@ -344,7 +344,7 @@ internal static class GpuBandwidthFastPathPatch
                 new[] { typeof(RenderTarget2D), typeof(RenderTarget2D), typeof(RenderTarget2D), typeof(Color) },
                 null);
             if (canCapture is null || beginCapture is null || endCapture is null ||
-                HasExternalHooks(beginCapture))
+                HasExternalHooks(beginCapture) || HasExternalHooks(endCapture))
             {
                 return false;
             }
@@ -366,44 +366,9 @@ internal static class GpuBandwidthFastPathPatch
                 }
             }
 
-            IlInspectionResult endInfo = IlConflictGuard.Inspect(endCapture);
-            if (endInfo.HasExternalILHooks)
-            {
-                return false;
-            }
-
-            bool checkLuminance = false;
-            bool checkInfernum = false;
-            bool checkNoxusBoss = false;
-            if (endInfo.HasExternalDetours)
-            {
-                foreach (string src in endInfo.ExternalDetourSources)
-                {
-                    if (src == "Luminance:Luminance.Core.Graphics.ScreenModifierManager.EndCaptureDetour" &&
-                        LuminancePerfPatch.CanInspectScreenModifiers)
-                    {
-                        checkLuminance = true;
-                    }
-                    else if (src == InfernumPerfPatch.FilterCaptureEndCaptureSource &&
-                             InfernumPerfPatch.CanInspectEndCapture)
-                    {
-                        checkInfernum = true;
-                    }
-                    else if (src == NoxusBossPerfPatch.ScreenShatterEndCaptureSource &&
-                             NoxusBossPerfPatch.CanInspectEndCapture)
-                    {
-                        checkNoxusBoss = true;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            _checkLuminanceScreenModifiers = checkLuminance;
-            _checkInfernumEndCapture = checkInfernum;
-            _checkNoxusBossEndCapture = checkNoxusBoss;
+            _checkLuminanceScreenModifiers = false;
+            _checkInfernumEndCapture = false;
+            _checkNoxusBossEndCapture = false;
             created.Add(new Hook(canCapture, (FilterCanCaptureHook)OnFilterCanCapture, order));
             created.Add(new Hook(beginCapture, (FilterBeginCaptureHook)OnFilterBeginCapture, order));
             return true;
@@ -463,7 +428,7 @@ internal static class GpuBandwidthFastPathPatch
             if (f.Priority >= threshold)
             {
                 seen++;
-                if (seen > activeCount - limit && f.IsVisible())
+                if (seen > activeCount - limit && (f.IsVisible() || f.Active))
                 {
                     return true;
                 }
